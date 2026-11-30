@@ -8,6 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Badge } from "@/components/ui/badge";
 import { Loader } from "@/components/ui/loader";
 import { Header } from "@/components/header";
+import { STOREFRONT_URL } from "@/lib/seo";
 import { formatCurrency } from "@/lib/utils";
 import {
   Globe,
@@ -64,7 +65,7 @@ export default function OnlineOrderingPage() {
     setTimeout(() => setNotification(null), 4000);
   }, []);
 
-  const storefrontUrl = `https://order.lipapoint.com/${tenantSlug}`;
+  const storefrontUrl = `${STOREFRONT_URL}/${tenantSlug}`;
 
   // ---- Data fetching ----
 

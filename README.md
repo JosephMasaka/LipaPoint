@@ -55,11 +55,15 @@ Open [http://localhost:3000](http://localhost:3000)
 
 ### Demo Access
 
-Navigate to `/demo/dashboard` for the dashboard or `/demo/pos` for the POS register.
+Book a walkthrough at `/demo-request`.
 
-Login credentials (demo):
-- Email: `admin@lipapoint.com`
-- Password: `demo123`
+Seeded demo tenants sign in at `/login`:
+
+- Email: `owner+<slug>@lipapoint.co.ke` — e.g. `owner+retail@lipapoint.co.ke`
+- Password: `password123`
+
+`npx tsx prisma/seed.demo-tenants.ts` creates them for the `demo-*` slugs and
+asserts their feature sets; see that file for the current slug list.
 
 ## Project Structure
 

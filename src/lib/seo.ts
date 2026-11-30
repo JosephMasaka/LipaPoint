@@ -21,6 +21,12 @@ export const SITE_NAME = "LipaPoint ERP";
 /** The bare brand. `SITE_NAME` is the display name used in titles; structured
  *  data states the brand itself so a search for "lipapoint" matches the entity
  *  rather than only the phrase "LipaPoint ERP". */
+/** Storefront hosts are separate from the marketing site: a tenant's public
+ *  ordering page lives on the `order` subdomain, not under SITE_URL. */
+export const STOREFRONT_URL = (
+  process.env.NEXT_PUBLIC_STOREFRONT_URL?.trim() || "https://order.lipapoint.co.ke"
+).replace(/\/+$/, "");
+
 export const BRAND_NAME = "LipaPoint";
 
 /** Spellings people type. Search engines treat these as name variants of one

@@ -13,7 +13,7 @@ name: lipapoint-2027-evolution
 ## Mission
 
 Evolve the existing **LipaPoint** SaaS product
-(https://lipapoint.tunzaassets.co.ke/) into an intelligent business
+(https://lipapoint.co.ke/) into an intelligent business
 operating platform.
 
 The product direction is:
