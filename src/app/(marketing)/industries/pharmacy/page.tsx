@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { ogImage } from "@/lib/og";
-import { keywords } from "@/lib/seo";
+import { keywords, canonical } from "@/lib/seo";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import {
@@ -17,12 +17,12 @@ export const metadata: Metadata = {
   title: "LipaPoint ERP for Pharmacies — Stock, Expiry & eTIMS",
   description:
     "Run dispensing, stock and expiry control, staff payroll and KRA eTIMS invoicing on one ERP. Built for Kenyan pharmacies, drug stores and dispensaries.",
-  alternates: { canonical: "https://lipapoint.co.ke/industries/pharmacy" },
+  alternates: { canonical: canonical("/industries/pharmacy") },
   openGraph: {
     title: "LipaPoint ERP for Pharmacies",
     description:
       "Stock and expiry control, prescription sales and KRA eTIMS invoicing without the paperwork.",
-    url: "https://lipapoint.co.ke/industries/pharmacy",
+    url: canonical("/industries/pharmacy"),
     images: ogImage("pharmacy", "LipaPoint ERP for pharmacies"),
   },
 };

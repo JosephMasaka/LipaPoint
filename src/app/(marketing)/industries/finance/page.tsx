@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { ogImage } from "@/lib/og";
-import { keywords } from "@/lib/seo";
+import { keywords, canonical } from "@/lib/seo";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Landmark, Calculator, ShieldCheck } from "lucide-react";
@@ -10,12 +10,12 @@ export const metadata: Metadata = {
   title: "LipaPoint ERP for Finance & Accounting — Books, Banking & eTIMS",
   description:
     "LipaPoint's finance solution: chart of accounts, general ledger, bank reconciliation, financial statements and KRA eTIMS compliance for Kenyan businesses.",
-  alternates: { canonical: "https://lipapoint.co.ke/industries/finance" },
+  alternates: { canonical: canonical("/industries/finance") },
   openGraph: {
     title: "LipaPoint ERP for Finance & Accounting",
     description:
       "General ledger, bank reconciliation, financial statements and real-time eTIMS invoicing on one platform.",
-    url: "https://lipapoint.co.ke/industries/finance",
+    url: canonical("/industries/finance"),
     images: ogImage("finance", "LipaPoint ERP for finance and accounting"),
   },
 };

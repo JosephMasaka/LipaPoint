@@ -10,19 +10,19 @@ import {
 } from "@/lib/module-registry";
 import type { FeatureKey, ModuleKey } from "@/lib/module-registry";
 import { formatFeaturePrice } from "@/lib/plans";
-import { keywords } from "@/lib/seo";
+import { keywords, canonical } from "@/lib/seo";
 
 export const metadata: Metadata = {
   keywords: keywords("pos", "inventory", "finance", "payroll", "compliance", "crm"),
   title: "Individual Feature Pricing — Buy One Feature at a Time | LipaPoint",
   description:
     "Every LipaPoint add-on feature priced on its own: barcode scanning, purchase orders, payroll runs and more from KSh 300/mo, on top of any plan. Core features and Offline Mode are free on every plan.",
-  alternates: { canonical: "https://lipapoint.co.ke/pricing/features" },
+  alternates: { canonical: canonical("/pricing/features") },
   openGraph: {
     title: "LipaPoint Individual Feature Pricing",
     description:
       "Add exactly the features you need — every add-on priced individually, billed monthly on top of any plan.",
-    url: "https://lipapoint.co.ke/pricing/features",
+    url: canonical("/pricing/features"),
   },
 };
 

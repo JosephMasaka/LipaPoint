@@ -5,6 +5,9 @@ import { PWAProvider } from "@/components/pwa-provider";
 import { LoadingBar } from "@/components/loading-bar";
 import { OfflineIndicator } from "@/components/offline-indicator";
 import { Toaster } from "@/components/ui/toast";
+// The canonical host is a deploy-time value (see src/lib/seo.ts): hardcoding it
+// here is what let the metadata and the platform's redirect disagree.
+import { SITE_URL } from "@/lib/seo";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -25,7 +28,6 @@ export const viewport: Viewport = {
   themeColor: "#d4a843",
 };
 
-const SITE_URL = "https://lipapoint.co.ke";
 
 /**
  * Search Console. Set GOOGLE_SITE_VERIFICATION to the token Search Console

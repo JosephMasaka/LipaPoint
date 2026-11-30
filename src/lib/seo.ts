@@ -7,7 +7,15 @@ import { KENYA_COUNTIES } from "@/lib/kenya-counties";
  * server pages and client components alike (the marketing layout is a client
  * component and still needs to emit structured data).
  */
-export const SITE_URL = "https://lipapoint.co.ke";
+/** The one host the site is served from.
+ *
+ *  The deployment platform's domain settings decide which host serves and which
+ *  redirects (they run before this app), so this must match them exactly: if it
+ *  does not, every canonical, sitemap and JSON-LD URL points at a redirect. The
+ *  default is the host the production deployment currently answers 200 on
+ *  (`www`, with the apex 308-ing to it). Changing the primary domain in the
+ *  platform means setting `NEXT_PUBLIC_SITE_URL` to the same value. */
+export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL?.trim() || "https://www.lipapoint.co.ke").replace(/\/+$/, "");
 export const SITE_NAME = "LipaPoint ERP";
 
 /** The bare brand. `SITE_NAME` is the display name used in titles; structured

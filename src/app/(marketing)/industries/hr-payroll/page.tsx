@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { ogImage } from "@/lib/og";
-import { keywords } from "@/lib/seo";
+import { keywords, canonical } from "@/lib/seo";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Users, Banknote, Shield, Package } from "lucide-react";
@@ -10,12 +10,12 @@ export const metadata: Metadata = {
   title: "LipaPoint ERP for HR & Payroll — Statutory Payroll & People",
   description:
     "Run statutory payroll, PAYE, NSSF, SHIF and housing levy, leave and employee records on one ERP — with every payroll run posted to the books.",
-  alternates: { canonical: "https://lipapoint.co.ke/industries/hr-payroll" },
+  alternates: { canonical: canonical("/industries/hr-payroll") },
   openGraph: {
     title: "LipaPoint ERP for HR & Payroll",
     description:
       "Statutory payroll posted straight to the books, with employee records, leave and assets in one system.",
-    url: "https://lipapoint.co.ke/industries/hr-payroll",
+    url: canonical("/industries/hr-payroll"),
     images: ogImage("hr-payroll", "LipaPoint ERP for HR and payroll"),
   },
 };

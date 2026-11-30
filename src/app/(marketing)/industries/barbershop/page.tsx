@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { ogImage } from "@/lib/og";
-import { keywords } from "@/lib/seo";
+import { keywords, canonical } from "@/lib/seo";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import {
@@ -16,12 +16,12 @@ export const metadata: Metadata = {
   title: "LipaPoint ERP for Barbershops & Salons — Bookings to Commissions",
   description:
     "Run bookings, services, retail products, staff commissions and payroll on one ERP. Built for Kenyan barbershops, salons and grooming businesses.",
-  alternates: { canonical: "https://lipapoint.co.ke/industries/barbershop" },
+  alternates: { canonical: canonical("/industries/barbershop") },
   openGraph: {
     title: "LipaPoint ERP for Barbershops & Salons",
     description:
       "Bookings, services, retail products and staff commissions in one place — built for Kenyan grooming businesses.",
-    url: "https://lipapoint.co.ke/industries/barbershop",
+    url: canonical("/industries/barbershop"),
     images: ogImage("barbershop", "LipaPoint ERP for barbershops and salons"),
   },
 };

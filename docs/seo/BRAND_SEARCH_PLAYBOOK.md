@@ -33,7 +33,11 @@ and expect the first signal of progress to be the site ranking for
 | `AboutPage`, `BreadcrumbList` and `FAQPage` markup | `/about` | `FAQPage` on the page that answers brand questions; breadcrumbs make the site structure legible. |
 | `FAQPage` on the home page, answers rendered on the page | `src/app/(marketing)/page.tsx` | Same rule as above: markup without visible answers is discarded. |
 | "About" in the nav and footer, `/about` in the sitemap | `layout.tsx`, `sitemap.ts` | An unlinked page earns no internal links. |
-| `www.lipapoint.co.ke` → `lipapoint.co.ke` permanent redirect | `next.config.ts` | Two hostnames for one site splits every signal. All canonicals, the sitemap and structured data name the apex. |
+| Canonical host read from `NEXT_PUBLIC_SITE_URL` instead of a hardcoded apex | `src/lib/seo.ts`, `layout.tsx`, `sitemap.ts`, `robots.ts` | The code said apex while the deployment served www, so every canonical and sitemap URL was a redirect. One env var now moves canonicals, JSON-LD `@id`s, `robots.txt` and the sitemap together. **Set it in Vercel to match the project's primary domain.** |
+| `lastmod` removed from the sitemap | `src/app/sitemap.ts` | It was `new Date()` at build time, so every deploy re-stamped all URLs as "changed" — the fastest way to get `lastmod` ignored. |
+| Sitemap lists every marketing page, and a test enforces it | `src/app/sitemap.ts`, `tests/seo/sitemap.test.ts` | A page added without a sitemap entry is a page with no discovery path. The test also fails on a hardcoded host or a missing OG image. |
+| All 15 marketing pages now derive their canonical and `og:url` from `canonical()` | `src/app/(marketing)/**/page.tsx` | Every page had a literal apex canonical while production served www, so each declared its canonical to be a different URL than the one a crawler reached — the textbook cause of "Page is not indexed". |
+| `/about` added to the middleware allowlist | `src/middleware.ts` | Every single-segment path is treated as a tenant slug, so `/about` redirected to `/login` in production. Any future one-segment public page needs the same entry — local dev never shows this, because the middleware only redirects when a session is expected. |
 | `robots.txt`: `/offline` and `/print/` disallowed, `host` declared | `src/app/robots.ts` | Keeps crawl budget on pages that can rank. |
 
 ## Still needs the owner (off-site, cannot be done from the repo)
@@ -61,6 +65,36 @@ and expect the first signal of progress to be the site ranking for
    registered business record, press coverage). A Wikidata item with the official
    URL is the strongest single disambiguation signal available for a brand name
    that collides with a place.
+
+## Deployment checks that outrank any other SEO work
+
+These were found by fetching the live site, not by reading the code. Repeat them
+after every deploy:
+
+```bash
+# 1. One hop, then 200. Two 308s pointing at each other means the host redirect
+#    in next.config.ts is fighting the platform's domain setting.
+curl -sSL -o /dev/null -w '%{http_code} hops=%{num_redirects}\n' https://lipapoint.co.ke/
+
+# 2. Every marketing page must answer 200, never a redirect to /login.
+for p in about features pricing industries contact demo-request; do
+  curl -sS -o /dev/null -w "$p %{http_code} %{redirect_url}\n" https://www.lipapoint.co.ke/$p
+done
+
+# 3. The sitemap must name the host that actually serves 200, not a redirect.
+curl -sS https://www.lipapoint.co.ke/sitemap.xml | grep -o 'https://[^<]*\.co\.ke[^<]*' | head -3
+```
+
+On 30 November a `www -> apex` rule in `next.config.ts` was added alongside the
+SEO changes; the Vercel project already redirected apex to www, so the two rules
+bounced every request between hosts and the site was unreachable until the rule
+was removed. That is why the host decision now lives only in the platform's domain
+settings, mirrored by `NEXT_PUBLIC_SITE_URL`.
+
+The same audit found `/about` returning `307 → /login?callbackUrl=%2Fabout`,
+because `src/middleware.ts` reads any single-segment path as a tenant slug. Every
+public one-segment page must be in `PUBLIC_PATHS`; without it the page is invisible
+to crawlers no matter how good its markup is.
 
 ## What not to do
 

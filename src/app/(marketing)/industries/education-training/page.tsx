@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { ogImage } from "@/lib/og";
-import { keywords } from "@/lib/seo";
+import { keywords, canonical } from "@/lib/seo";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { GraduationCap, Banknote, CalendarDays } from "lucide-react";
@@ -10,12 +10,12 @@ export const metadata: Metadata = {
   title: "LipaPoint ERP for Education & Training — Fees, Staff & Operations",
   description:
     "LipaPoint's education solution: learner records, fee and expense tracking, staff payroll and scheduling for schools, colleges and training centres.",
-  alternates: { canonical: "https://lipapoint.co.ke/industries/education-training" },
+  alternates: { canonical: canonical("/industries/education-training") },
   openGraph: {
     title: "LipaPoint ERP for Education & Training",
     description:
       "Learner records, fee tracking, statutory payroll and scheduling for schools and training centres.",
-    url: "https://lipapoint.co.ke/industries/education-training",
+    url: canonical("/industries/education-training"),
     images: ogImage("education-training", "LipaPoint ERP for education and training"),
   },
 };

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { ogImage } from "@/lib/og";
-import { keywords } from "@/lib/seo";
+import { keywords, canonical } from "@/lib/seo";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import {
@@ -16,11 +16,11 @@ export const metadata: Metadata = {
   title: "ERP Features — POS, Inventory, Payroll, KRA eTIMS & More",
   description:
     "Explore LipaPoint features: M-Pesa & card payments, inventory, sales analytics, a grounded AI business assistant, KRA eTIMS invoicing, Kenyan statutory payroll (PAYE/NSSF/SHIF), HR & leave, accounting and asset depreciation. Best ERP for Kenya.",
-  alternates: { canonical: "https://lipapoint.co.ke/features" },
+  alternates: { canonical: canonical("/features") },
   openGraph: {
     title: "LipaPoint ERP Features — POS, Finance, Payroll & Tax Compliance in One",
     description: "M-Pesa payments, inventory, eTIMS invoicing, statutory payroll, accounting & asset depreciation. Built for Kenyan businesses.",
-    url: "https://lipapoint.co.ke/features",
+    url: canonical("/features"),
     images: ogImage("features", "LipaPoint ERP features"),
   },
 };

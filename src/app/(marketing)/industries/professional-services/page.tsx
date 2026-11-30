@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { ogImage } from "@/lib/og";
-import { keywords } from "@/lib/seo";
+import { keywords, canonical } from "@/lib/seo";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Briefcase, Calculator, BarChart3 } from "lucide-react";
@@ -10,12 +10,12 @@ export const metadata: Metadata = {
   title: "LipaPoint ERP for Professional Services — Clients, Billing & Books",
   description:
     "LipaPoint's professional services solution: client records and statements, invoicing, general ledger and practice reports for agencies and consultancies.",
-  alternates: { canonical: "https://lipapoint.co.ke/industries/professional-services" },
+  alternates: { canonical: canonical("/industries/professional-services") },
   openGraph: {
     title: "LipaPoint ERP for Professional Services",
     description:
       "Client records, invoicing, statements and practice reports for agencies and consultancies.",
-    url: "https://lipapoint.co.ke/industries/professional-services",
+    url: canonical("/industries/professional-services"),
     images: ogImage("professional-services", "LipaPoint ERP for professional services"),
   },
 };

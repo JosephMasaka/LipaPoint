@@ -11,6 +11,11 @@ const PUBLIC_PATHS = [
   "/contact",
   "/demo-request",
   "/demo",
+  // Anything public whose URL is a single segment MUST be listed here: every
+  // one-segment path is otherwise read as a tenant slug and sent to /login,
+  // which is invisible in local dev (no redirect there) and fatal for SEO in
+  // production — crawlers only ever saw the login page. /about was missing.
+  "/about",
   // Marketing industry pages: the first segment ("industries") would
   // otherwise pattern-match as a tenant slug and bounce logged-out
   // visitors to /login. Listing it here also covers /industries/*. Same

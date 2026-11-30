@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { ogImage } from "@/lib/og";
-import { keywords } from "@/lib/seo";
+import { keywords, canonical } from "@/lib/seo";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import {
@@ -19,12 +19,12 @@ export const metadata: Metadata = {
   title: "LipaPoint ERP for Retail & Supermarkets — Sales, Stock & Branches",
   description:
     "Run every shop and supermarket branch on one ERP: point of sale, replenishment, purchasing, staff and daily margin reporting — M-Pesa and KRA eTIMS ready.",
-  alternates: { canonical: "https://lipapoint.co.ke/industries/retail" },
+  alternates: { canonical: canonical("/industries/retail") },
   openGraph: {
     title: "LipaPoint ERP for Retail & Supermarkets",
     description:
       "Sales, stock, purchasing and branch reporting connected in one ERP — built for Kenyan shops and supermarkets.",
-    url: "https://lipapoint.co.ke/industries/retail",
+    url: canonical("/industries/retail"),
     images: ogImage("retail", "LipaPoint ERP for retail and supermarkets"),
   },
 };

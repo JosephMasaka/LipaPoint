@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { ogImage } from "@/lib/og";
-import { keywords } from "@/lib/seo";
+import { keywords, canonical } from "@/lib/seo";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import {
@@ -17,12 +17,12 @@ export const metadata: Metadata = {
   title: "LipaPoint ERP for Restaurants & Hospitality — Front to Back of House",
   description:
     "Run service, kitchen, stock, staff and the books on one ERP: table and order management, food cost, statutory payroll and KRA eTIMS for Kenyan restaurants.",
-  alternates: { canonical: "https://lipapoint.co.ke/industries/restaurant" },
+  alternates: { canonical: canonical("/industries/restaurant") },
   openGraph: {
     title: "LipaPoint ERP for Restaurants & Hospitality",
     description:
       "Orders, kitchen, food cost, staff and books connected from service to payroll — built for Kenyan hospitality.",
-    url: "https://lipapoint.co.ke/industries/restaurant",
+    url: canonical("/industries/restaurant"),
     images: ogImage("restaurant", "LipaPoint ERP for restaurants and hospitality"),
   },
 };

@@ -25,7 +25,7 @@ import {
   Building2,
 } from "lucide-react";
 import { VERTICAL_PLANS, formatPrice, groupPlanFeatures } from "@/lib/plans";
-import { keywords, faqJsonLd, serializeJsonLd } from "@/lib/seo";
+import { keywords, faqJsonLd, serializeJsonLd, canonical } from "@/lib/seo";
 import type { FaqEntry } from "@/lib/seo";
 
 /** Rendered on the page and emitted as FAQPage markup from the same array —
@@ -66,7 +66,7 @@ export const metadata: Metadata = {
   },
   description:
     "Kenya's all-in-one business management system. POS & M-Pesa payments, inventory, statutory payroll, accounting, fixed assets and KRA eTIMS invoicing. For restaurants, bars, retail, supermarkets & pharmacies, plus an AI business assistant that answers from your own data. No setup fees. Cancel anytime.",
-  alternates: { canonical: "https://lipapoint.co.ke" },
+  alternates: { canonical: canonical("/") },
 };
 
 export default function HomePage() {

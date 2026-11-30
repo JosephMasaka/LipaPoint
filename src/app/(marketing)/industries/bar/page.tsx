@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { ogImage } from "@/lib/og";
-import { keywords } from "@/lib/seo";
+import { keywords, canonical } from "@/lib/seo";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import {
@@ -17,12 +17,12 @@ export const metadata: Metadata = {
   title: "LipaPoint ERP for Bars & Lodges — Sales, Stock & Compliance",
   description:
     "Run nightly sales, drink stock, M-Pesa payments and the books on one ERP. Stocktakes, wastage and KRA eTIMS for Kenyan bars, lodges and nightclubs.",
-  alternates: { canonical: "https://lipapoint.co.ke/industries/bar" },
+  alternates: { canonical: canonical("/industries/bar") },
   openGraph: {
     title: "LipaPoint ERP for Bars & Lodges",
     description:
       "Nightly sales, drink stock and payments reconciled in one system — built for Kenyan bars, lodges and nightclubs.",
-    url: "https://lipapoint.co.ke/industries/bar",
+    url: canonical("/industries/bar"),
     images: ogImage("bar", "LipaPoint ERP for bars and lodges"),
   },
 };
