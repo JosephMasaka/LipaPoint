@@ -25,7 +25,38 @@ import {
   Building2,
 } from "lucide-react";
 import { VERTICAL_PLANS, formatPrice, groupPlanFeatures } from "@/lib/plans";
-import { keywords } from "@/lib/seo";
+import { keywords, faqJsonLd, serializeJsonLd } from "@/lib/seo";
+import type { FaqEntry } from "@/lib/seo";
+
+/** Rendered on the page and emitted as FAQPage markup from the same array —
+ *  markup whose answers are not visible gets discarded. */
+const HOME_FAQS: readonly FaqEntry[] = [
+  {
+    question: "Does LipaPoint work on a phone or tablet?",
+    answer:
+      "Yes. LipaPoint runs in the browser, so the same account works on a phone, a tablet, a laptop or a Windows till — no separate mobile app to install, and no per-device licence.",
+  },
+  {
+    question: "Which payments can LipaPoint take?",
+    answer:
+      "M-Pesa through STK Push, cash, card and split payments. Each payment is recorded against the sale, so the till, the receipt and the books agree without a month-end reconciliation.",
+  },
+  {
+    question: "Can LipaPoint run more than one branch?",
+    answer:
+      "Yes. LipaPoint handles multiple locations with stock transfers between them, per-location reporting and one set of books — how many locations a plan allows depends on the tier.",
+  },
+  {
+    question: "What happens to LipaPoint sales when the internet goes down?",
+    answer:
+      "Selling continues. Sales are recorded on the device in offline mode and synchronise with the server when the connection returns, so a till never has to stop because the network did.",
+  },
+  {
+    question: "How do I start using LipaPoint?",
+    answer:
+      "Create an account, choose your modules and load your items — most businesses are selling the same day. If you would rather see it first, request a demo and we will set up a walkthrough.",
+  },
+];
 
 export const metadata: Metadata = {
   keywords: keywords("pos", "inventory", "finance", "payroll", "compliance", "crm", "ai", "integrations", "industries"),
@@ -42,6 +73,10 @@ export default function HomePage() {
   return (
     <>
       <main className="relative min-h-screen bg-background">
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: serializeJsonLd(faqJsonLd(HOME_FAQS)) }}
+        />
         {/* ---- Trust strip ---- */}
         <div className="border-border bg-background">
           <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-center gap-x-10 gap-y-4 px-6 py-5 text-sm text-text-secondary">
@@ -135,11 +170,16 @@ export default function HomePage() {
               Built for Kenyan business
             </span>
             <h1 className="text-balance leading-tight text-text-primary sm:text-5xl md:text-6xl lg:text-7xl">
-              Run your business from one system
+              LipaPoint runs your whole business from one system
             </h1>
             <p className="mx-auto mt-5 max-w-2xl text-lg text-text-secondary sm:text-xl">
               Point of sale, stock, payroll, banking, eTIMS invoicing and more —
               one platform, M-Pesa ready.
+            </p>
+            <p className="mx-auto mt-4 max-w-2xl text-sm text-text-muted">
+              <strong className="text-text-secondary">LipaPoint</strong> is a
+              Kenyan business management system (ERP) for restaurants, bars,
+              shops, supermarkets and pharmacies.
             </p>
           </div>
 
@@ -726,6 +766,32 @@ export default function HomePage() {
               <StepCard number="2" title="Add your items" description="Load products, services, prices and tax setup once — then sell everywhere." />
               <StepCard number="3" title="Start selling" description="Accept M-Pesa and card payments, track stock and run payroll from one place." />
             </div>
+          </div>
+        </section>
+
+{/* ============================================================
+            FAQ — buying questions
+            ============================================================ */}
+<section className="mt-24 py-16 sm:py-24">
+          <div className="mx-auto max-w-3xl px-6">
+            <h2 className="text-balance text-center text-2xl font-semibold text-text-primary sm:text-3xl md:text-4xl">
+              Questions about LipaPoint
+            </h2>
+            <dl className="mt-10 space-y-6">
+              {HOME_FAQS.map((faq) => (
+                <div key={faq.question} className="rounded-xl border border-border p-5">
+                  <dt className="font-semibold text-text-primary">{faq.question}</dt>
+                  <dd className="mt-2 text-sm text-text-secondary">{faq.answer}</dd>
+                </div>
+              ))}
+            </dl>
+            <p className="mt-8 text-center text-sm text-text-muted">
+              More about the product and the company on the{" "}
+              <Link href="/about" className="text-text-secondary underline hover:text-text-primary">
+                About LipaPoint
+              </Link>{" "}
+              page.
+            </p>
           </div>
         </section>
 

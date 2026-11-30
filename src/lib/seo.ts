@@ -10,6 +10,22 @@ import { KENYA_COUNTIES } from "@/lib/kenya-counties";
 export const SITE_URL = "https://lipapoint.co.ke";
 export const SITE_NAME = "LipaPoint ERP";
 
+/** The bare brand. `SITE_NAME` is the display name used in titles; structured
+ *  data states the brand itself so a search for "lipapoint" matches the entity
+ *  rather than only the phrase "LipaPoint ERP". */
+export const BRAND_NAME = "LipaPoint";
+
+/** Spellings people type. Search engines treat these as name variants of one
+ *  entity, which is what keeps the brand distinct from unrelated places and
+ *  products that merely sound similar. */
+export const BRAND_ALTERNATE_NAMES = [
+  "LipaPoint ERP",
+  "Lipa Point",
+  "LipaPoint Kenya",
+  "LipaPoint POS",
+  "LipaPoint business management system",
+];
+
 /** Keyword clusters built from the modules the product actually ships, so a
  *  page only claims what its own copy can back up. */
 export const KEYWORDS = {
@@ -158,11 +174,37 @@ export type JsonLd = Record<string, unknown>;
 export const organizationJsonLd: JsonLd = {
   "@type": "Organization",
   "@id": `${SITE_URL}/#organization`,
-  name: SITE_NAME,
-  legalName: "LipaPoint",
+  name: BRAND_NAME,
+  legalName: BRAND_NAME,
+  alternateName: BRAND_ALTERNATE_NAMES,
+  slogan: "Run your whole business from one system",
   url: SITE_URL,
-  logo: `${SITE_URL}/icons/icon-192.svg`,
+  // Google's logo guidelines require raster (PNG/JPG) at least 112×112; an
+  // SVG reference is ignored, which left the entity without a logo.
+  logo: {
+    "@type": "ImageObject",
+    url: `${SITE_URL}/icons/icon-512.png`,
+    width: 512,
+    height: 512,
+    caption: "LipaPoint logo",
+  },
   image: `${SITE_URL}/og-image.png`,
+  address: {
+    "@type": "PostalAddress",
+    addressLocality: "Nairobi",
+    addressRegion: "Nairobi County",
+    addressCountry: "KE",
+  },
+  knowsAbout: [
+    "Point of sale systems",
+    "Inventory management",
+    "M-Pesa payments",
+    "KRA eTIMS invoicing",
+    "Kenyan statutory payroll (PAYE, NSSF, SHIF, Housing Levy)",
+    "Accounting and bookkeeping",
+    "Fixed asset management",
+    "Business intelligence for SMEs",
+  ],
   sameAs: [
     "https://www.facebook.com/lipapoint",
     "https://twitter.com/lipapoint",
@@ -196,9 +238,11 @@ export const websiteJsonLd: JsonLd = {
   "@type": "WebSite",
   "@id": `${SITE_URL}/#website`,
   url: SITE_URL,
-  name: SITE_NAME,
+  name: BRAND_NAME,
+  alternateName: BRAND_ALTERNATE_NAMES,
   inLanguage: "en-KE",
   publisher: { "@id": `${SITE_URL}/#organization` },
+  about: { "@id": `${SITE_URL}/#organization` },
 };
 
 /** Business-software entity reused by the home, features and pricing pages. */
@@ -248,6 +292,28 @@ export function breadcrumbJsonLd(trail: { name: string; path: string }[]): JsonL
 }
 
 /** Wraps entries into a single `@graph` document, as Google prefers one blob. */
+export type FaqEntry = { question: string; answer: string };
+
+/** Answers shown on the page should be the same text — Google requires the FAQ
+ *  markup to match visible content, so pages render these from one array. */
+export function faqJsonLd(entries: readonly FaqEntry[], path = "/"): JsonLd {
+  const page = canonical(path);
+  return {
+    "@type": "FAQPage",
+    // Scoped per page: two pages emitting the same FAQ @id would describe one
+    // node with conflicting questions. The home page id keeps the trailing
+    // slash, matching the `/#organization` style, because `canonical("/")`
+    // deliberately drops it.
+    "@id": `${path === "/" ? `${SITE_URL}/` : page}#faq`,
+    url: page,
+    mainEntity: entries.map((entry) => ({
+      "@type": "Question",
+      name: entry.question,
+      acceptedAnswer: { "@type": "Answer", text: entry.answer },
+    })),
+  };
+}
+
 export function jsonLdGraph(...nodes: JsonLd[]): JsonLd {
   return { "@context": "https://schema.org", "@graph": nodes };
 }

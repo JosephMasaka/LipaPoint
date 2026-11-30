@@ -29,6 +29,7 @@ const NAV_LINKS = [
   { href: "/features", label: "Features" },
   { href: "/pricing", label: "Pricing" },
   { href: "/industries", label: "Industries" },
+  { href: "/about", label: "About" },
   { href: "/contact", label: "Contact" },
   { href: "/demo-request", label: "Request Demo" },
 ] as const;
@@ -163,6 +164,7 @@ export default function MarketingLayout({
                 <Link href="/pricing" className="block text-sm text-text-muted hover:text-text-secondary">ERP Pricing</Link>
                 <Link href="/demo-request" className="block text-sm text-text-muted hover:text-text-secondary">Request a Demo</Link>
                 <Link href="/register" className="block text-sm text-text-muted hover:text-text-secondary">Get started</Link>
+                <Link href="/about" className="block text-sm text-text-muted hover:text-text-secondary">About LipaPoint</Link>
               </nav>
             </div>
             <div>
