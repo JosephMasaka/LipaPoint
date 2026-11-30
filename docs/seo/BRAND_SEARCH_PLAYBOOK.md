@@ -20,6 +20,40 @@ established entity matches the query better. Expect movement over weeks, not day
 and expect the first signal of progress to be the site ranking for
 "lipapoint erp" and "lipapoint kenya" before the bare brand.
 
+## Measured on 30 November 2026: the site is not in the index
+
+Before tuning anything, three checks, because they change the order of work:
+
+| Check | Result | Meaning |
+|---|---|---|
+| `site:lipapoint.co.ke` on Google | **0 results** | Not one page is indexed. |
+| `"lipapoint.co.ke"` as a phrase | **0 results** | No page anywhere on the web links to or mentions the site. |
+| `curl` as Googlebot and Bingbot on `/`, `/pricing`, `/features`, `/about`, `/sitemap.xml` | **200, no redirect** | Nothing is blocking the crawler. `robots.txt` says `Allow: /`, the home page sends `index, follow` with a self-referential canonical, and the sitemap lists 20 URLs. |
+
+So the markup is fine and the crawler is not blocked — **the site has simply never been crawled.**
+Ranking is a later stage of a pipeline that has not started: a page cannot rank for
+"lipa point", or for anything else, until it is fetched, indexed, and has enough
+evidence behind it to be preferred over the pages already answering that query.
+No on-page change moves this. The order of work is indexing, then links, then content.
+
+### The query is more contested than it looks
+
+The results Google returns today for "lipa point" are other products with almost the
+same name: **LipaPOS** (`lipapos.co.ke`), LipaSpot (`lipaspot.co.ke`), LipanaPOS
+(`lipana.app`), LipaPay and Lipa Later. LipaPOS even publishes the near-identical
+claim "Run your whole business on one POS & ERP". A searcher typing the brand is
+therefore being handed lookalike competitors, and those domains are established
+enough to be chosen over a site with no links at all. This is a disambiguation
+problem first and a ranking problem second — which is what `/about`, `alternateName`
+and the off-site work below exist to solve.
+
+### Order of work
+
+1. Index (owner: Search Console verification + sitemap submission — the single
+   highest-value action available, and nothing else matters until it is done).
+2. Links and consistent profiles (owner: see the off-site section below).
+3. Content depth (the marketing pages already cover the modules).
+
 ## Shipped (on-page)
 
 | Change | File | Why it matters |
@@ -53,7 +87,10 @@ and expect the first signal of progress to be the site ranking for
    the identical name "LipaPoint" plus the URL `lipapoint.co.ke`. A `sameAs` entry
    pointing at a dead profile actively weakens the entity. Remove any that will
    not be maintained.
-3. **Get mentions that link back.** A product page on directories and listings the
+3. **Get mentions that link back.** Start with the profile that already ranks:
+   the `@lipapoint` Instagram account appears in Google's results for the brand,
+   so its bio link is both the fastest crawl path to the site and the first real
+   backlink. Then a product page on directories and listings the
    brand is eligible for (Google Business Profile for the Nairobi office, Kenyan
    business and tech directories, the KRA eTIMS integrator listing if applicable),
    plus any press, podcast or customer-site mention. A handful of real links that
