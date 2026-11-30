@@ -15,19 +15,11 @@ const nextConfig: NextConfig = {
   eslint: {
     ignoreDuringBuilds: true,
   },
-  // One canonical host. Serving the site on both www and apex splits every
-  // ranking signal across two URLs; the apex is what canonicals, the sitemap
-  // and structured data all name, so www redirects to it permanently.
-  async redirects() {
-    return [
-      {
-        source: "/:path*",
-        has: [{ type: "host", value: "www.lipapoint.co.ke" }],
-        destination: "https://lipapoint.co.ke/:path*",
-        permanent: true,
-      },
-    ];
-  },
+  // NOTE: no host redirect here. The Vercel project's domain settings own the
+  // apex/www decision and run before the app; a `www -> apex` rule in this file
+  // fights the platform's `apex -> www` redirect and puts the whole site in an
+  // infinite loop. Keep the host choice in the Vercel dashboard only, and keep
+  // it identical to SITE_URL in src/lib/seo.ts.
 };
 
 export default nextConfig;
