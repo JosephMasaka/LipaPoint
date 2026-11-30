@@ -9,6 +9,7 @@
     "start": "next start",
     "lint": "next lint",
     "test": "node --import tsx --test \"tests/**/*.test.ts\"",
+    "test:db": "node --env-file=.env scripts/db-tests.mjs",
     "db:generate": "prisma generate",
     "db:push": "prisma db push",
     "db:seed": "npx tsx prisma/seed.ts",

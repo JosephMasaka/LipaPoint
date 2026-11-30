@@ -53,6 +53,20 @@ tenant that already has employees without wiping anything, use
 
 Open [http://localhost:3000](http://localhost:3000)
 
+### Tests
+
+```bash
+npm test        # unit tests; the database-backed ones skip
+npm run test:db # everything, against TEST_DATABASE_URL
+```
+
+`src/lib/db.ts` uses a plain `PrismaClient`, which reads `DATABASE_URL` — so the
+database tests refuse to run from `TEST_DATABASE_URL` unless it differs from
+`DATABASE_URL`. `npm run test:db` enforces that, applies the migrations to the
+test database first (`DATABASE_URL=<test> npx prisma migrate deploy`), and runs
+the files one at a time, because Neon's pooler refuses the connections that a
+parallel run opens.
+
 ### Demo Access
 
 Book a walkthrough at `/demo-request`.
