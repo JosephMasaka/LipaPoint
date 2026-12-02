@@ -23,6 +23,10 @@
  *                          attendance/leave/loans/ATS are all OFF
  *   demo-finance-firm     A NEW business vertical (TENANT_TYPE=FINANCE →
  *                          FINANCE category): finance-only, zero POS rows
+ *   demo-clinic           TENANT_TYPE=HEALTHCARE → HEALTHCARE_PHARMACY
+ *                          category, plus real business data (service
+ *                          catalogue, dispensary stock, patients, appointments
+ *                          and three completed sales)
  *
  * Every demo owner signs in with password `password123`.
  */
@@ -48,8 +52,9 @@ type TenantType =
   | "SUPERMARKET"
   | "RESTAURANT"
   | "BARBERSHOP"
-  // One of the eight new verticals (see BUSINESS_TYPES / lib/plans).
-  | "FINANCE";
+  // The new verticals (see BUSINESS_TYPES / lib/plans).
+  | "FINANCE"
+  | "HEALTHCARE";
 
 interface DemoDef {
   slug: string;
@@ -62,7 +67,25 @@ interface DemoDef {
   expected: FeatureKey[];
   /** Seed the default chart of accounts (only meaningful with Finance on). */
   coa: boolean;
+  /** Override the 16% tenant default. Clinics bill VAT-exempt consultations, so
+   *  a 16% default would inflate every receipt the demo prints. */
+  taxRate?: number;
   proves: string;
+}
+
+/**
+ * Features every tenant resolves to whatever its modules or plan: on 2026-11-04
+ * `offline-mode` was made free for every tenant (the write queue is what keeps a
+ * till trading offline), so a finance-only tenant still resolves it even though
+ * its feature row lives under the pos module. Kept separate from the per-tenant
+ * sets below so the "zero pos rows" claims can exempt it deliberately instead of
+ * quietly dropping the assertion.
+ */
+const GLOBAL_FEATURES: FeatureKey[] = ["offline-mode"];
+
+/** The exact set a demo must resolve to: its own matrix plus the global freebies. */
+function expectedSetFor(features: FeatureKey[]): FeatureKey[] {
+  return [...new Set<FeatureKey>([...features, ...GLOBAL_FEATURES])];
 }
 
 /** POS + inventory features, filtered to what the vertical is allowed to see. */
@@ -70,7 +93,7 @@ function posFeaturesFor(tenantType: TenantType): FeatureKey[] {
   const applicable = new Set(featuresForCategory(getBusinessCategory(tenantType)));
   return FEATURE_KEYS.filter(
     (key) =>
-      applicable.has(key) &&
+      (applicable.has(key) || GLOBAL_FEATURES.includes(key)) &&
       (FEATURE_REGISTRY[key].moduleKey === "pos" ||
         FEATURE_REGISTRY[key].moduleKey === "inventory")
   );
@@ -174,6 +197,18 @@ const DEMOS: DemoDef[] = [
       "Payroll without Attendance/Leave/Loans/ATS — what the client actually asked for",
   },
   {
+    slug: "demo-clinic",
+    name: "Demo — Clinic",
+    type: "HEALTHCARE",
+    tier: "PROFESSIONAL",
+    modules: POS_MODULES,
+    expected: posFeaturesFor("HEALTHCARE"),
+    coa: false,
+    taxRate: 0,
+    proves:
+      "HEALTHCARE vertical: clinic/medical-store category with no barbershop (appointments) or kitchen keys",
+  },
+  {
     slug: "demo-finance-firm",
     name: "Demo — Accounting Firm",
     type: "FINANCE",
@@ -189,6 +224,261 @@ const DEMOS: DemoDef[] = [
   },
 ];
 
+const dateOnly = (d: Date) => new Date(d.toISOString().slice(0, 10));
+const daysFromNow = (n: number) => {
+  const d = new Date();
+  d.setDate(d.getDate() + n);
+  return d;
+};
+
+/**
+ * Business data for `demo-clinic`.
+ *
+ * The matrix above proves which features the tenant sees; this makes the tenant
+ * worth opening: a service catalogue a clinic would actually bill, a dispensary
+ * with stock on hand, patient records, a day of appointments and three completed
+ * sales so the dashboards and reports read as a business rather than an empty
+ * table.
+ *
+ * Creates once, then leaves the rows alone — someone clicking through the demo
+ * must not have their booking or sale wiped by the next run of this seeder. (The
+ * module/feature rows are still re-materialised every run: those are the spec
+ * §10 matrix, the business data is not.)
+ */
+async function seedClinicSamples({
+  tenantId,
+  ownerId,
+  hash,
+}: {
+  tenantId: string;
+  ownerId: string;
+  hash: string;
+}) {
+  const existing = await prisma.service.count({ where: { tenantId } });
+  if (existing > 0) {
+    console.log("  · demo-clinic business data already present — left untouched");
+    return;
+  }
+
+  const location = await prisma.location.create({
+    data: { name: "Main Clinic", address: "Nyali Road, Mombasa", tenantId },
+  });
+  const register = await prisma.register.create({
+    data: { name: "Reception", locationId: location.id },
+  });
+
+  const [svcUnit, tabUnit, btlUnit, pcUnit] = await Promise.all([
+    prisma.unitOfMeasure.create({ data: { name: "Service", abbreviation: "svc", tenantId } }),
+    prisma.unitOfMeasure.create({ data: { name: "Tablet", abbreviation: "tab", tenantId } }),
+    prisma.unitOfMeasure.create({ data: { name: "Bottle", abbreviation: "btl", tenantId } }),
+    prisma.unitOfMeasure.create({ data: { name: "Piece", abbreviation: "pc", tenantId } }),
+  ]);
+
+  const [consultCat, labCat, pharmacyCat, procedureCat] = await Promise.all([
+    prisma.category.create({ data: { name: "Consultations", color: "#0ea5e9", tenantId } }),
+    prisma.category.create({ data: { name: "Laboratory", color: "#8b5cf6", tenantId } }),
+    prisma.category.create({ data: { name: "Pharmacy", color: "#10b981", tenantId } }),
+    prisma.category.create({ data: { name: "Procedures", color: "#f59e0b", tenantId } }),
+  ]);
+
+  // A clinic bills time and procedures, not just goods — that is what the
+  // service catalogue (and the `service-catalog` POS screen) is for.
+  const serviceDefs = [
+    { name: "General Consultation", description: "GP review, vitals and prescription", price: 500, duration: 15, categoryId: consultCat.id },
+    { name: "Paediatric Consultation", description: "Under-12 review with growth chart", price: 700, duration: 20, categoryId: consultCat.id },
+    { name: "Antenatal Visit", description: "Routine ANC check and supplements", price: 800, duration: 20, categoryId: consultCat.id },
+    { name: "Follow-up Visit", description: "Review within 14 days of treatment", price: 300, duration: 10, categoryId: consultCat.id },
+    { name: "Full Haemogram (FBC)", description: "Complete blood count, same-day result", price: 1200, duration: 30, categoryId: labCat.id },
+    { name: "Malaria Rapid Test", description: "mRDT antigen screen", price: 400, duration: 15, categoryId: labCat.id },
+    { name: "Urinalysis", description: "Dipstick plus microscopy", price: 350, duration: 15, categoryId: labCat.id },
+    { name: "Wound Dressing", description: "Clean and re-dress, consumables included", price: 600, duration: 20, categoryId: procedureCat.id },
+    { name: "Family Planning Implant", description: "Insertion with counselling", price: 2500, duration: 30, categoryId: procedureCat.id },
+  ];
+  const services = [];
+  for (const s of serviceDefs) {
+    services.push(await prisma.service.create({ data: { ...s, tenantId } }));
+  }
+
+  const productDefs = [
+    { name: "Amoxicillin 500mg", sku: "CL-PH-001", price: 200, cost: 120, unit: tabUnit, qty: 180 },
+    { name: "Paracetamol 500mg", sku: "CL-PH-002", price: 100, cost: 50, unit: tabUnit, qty: 420 },
+    { name: "ORS Sachet", sku: "CL-PH-003", price: 60, cost: 30, unit: pcUnit, qty: 150 },
+    { name: "Metformin 500mg", sku: "CL-PH-004", price: 250, cost: 150, unit: tabUnit, qty: 240 },
+    { name: "Amlodipine 5mg", sku: "CL-PH-005", price: 300, cost: 180, unit: tabUnit, qty: 200 },
+    { name: "Salbutamol Inhaler", sku: "CL-PH-006", price: 850, cost: 600, unit: btlUnit, qty: 24 },
+    { name: "Cotton Wool 500g", sku: "CL-PH-007", price: 180, cost: 100, unit: pcUnit, qty: 40 },
+    { name: "Surgical Gloves (Pair)", sku: "CL-PH-008", price: 50, cost: 25, unit: pcUnit, qty: 300 },
+  ];
+  const products = [];
+  for (const p of productDefs) {
+    const product = await prisma.product.create({
+      data: {
+        name: p.name,
+        sku: p.sku,
+        price: p.price,
+        cost: p.cost,
+        baseUnitId: p.unit.id,
+        categoryId: pharmacyCat.id,
+        tenantId,
+        lowStockAlert: 20,
+      },
+    });
+    products.push(product);
+    await prisma.stock.create({
+      data: { quantity: p.qty, productId: product.id, locationId: location.id },
+    });
+  }
+
+  const doctor = await prisma.user.upsert({
+    where: { email: "doctor+demo-clinic@lipapoint.co.ke" },
+    update: { tenantId },
+    create: {
+      email: "doctor+demo-clinic@lipapoint.co.ke",
+      name: "Dr. Aisha Mohamed",
+      phone: "+254 722 100 200",
+      password: hash,
+      role: "MANAGER",
+      tenantId,
+    },
+  });
+  const receptionist = await prisma.user.upsert({
+    where: { email: "reception+demo-clinic@lipapoint.co.ke" },
+    update: { tenantId },
+    create: {
+      email: "reception+demo-clinic@lipapoint.co.ke",
+      name: "Halima Yusuf",
+      phone: "+254 733 210 300",
+      password: hash,
+      role: "CASHIER",
+      tenantId,
+    },
+  });
+
+  // Patients are customer records — the same ledger a pharmacy sells against.
+  const patientDefs = [
+    { name: "Amina Hassan", phone: "+254 722 100 201", notes: "Hypertension — monthly review" },
+    { name: "Joseph Kiplagat", phone: "+254 733 210 301", notes: "Diabetic, on metformin" },
+    { name: "Mary Achieng", phone: "+254 711 320 401", notes: "ANC patient, 28 weeks" },
+    { name: "Said Abdalla", phone: "+254 745 430 501", notes: "Asthmatic — inhaler repeat" },
+    { name: "Grace Wanjiku", phone: "+254 728 540 601", notes: null },
+  ];
+  const patients = [];
+  for (const c of patientDefs) {
+    patients.push(await prisma.customer.create({ data: { ...c, tenantId } }));
+  }
+
+  const appointmentDefs = [
+    { day: 0, start: "09:00", end: "09:15", status: "COMPLETED" as const, clientName: "Amina Hassan", clientPhone: "+254 722 100 201", serviceIdx: 0, notes: "BP 138/88, continue meds" },
+    { day: 0, start: "10:00", end: "10:30", status: "COMPLETED" as const, clientName: "Mary Achieng", clientPhone: "+254 711 320 401", serviceIdx: 2, notes: "ANC — haematinics issued" },
+    { day: 0, start: "11:30", end: "11:45", status: "IN_PROGRESS" as const, clientName: "Joseph Kiplagat", clientPhone: "+254 733 210 301", serviceIdx: 3, notes: "Fasting sugar review" },
+    { day: 1, start: "09:15", end: "09:30", status: "CONFIRMED" as const, clientName: "Said Abdalla", clientPhone: "+254 745 430 501", serviceIdx: 0, notes: "Inhaler technique check" },
+    { day: 1, start: "14:00", end: "14:20", status: "SCHEDULED" as const, clientName: "Grace Wanjiku", clientPhone: "+254 728 540 601", serviceIdx: 1, notes: "First paediatric visit" },
+    { day: 2, start: "12:00", end: "12:20", status: "CANCELLED" as const, clientName: "Peter Otieno", clientPhone: "+254 700 660 701", serviceIdx: 7, notes: "Rescheduling next week" },
+    { day: -1, start: "15:00", end: "15:15", status: "NO_SHOW" as const, clientName: "Fatuma Ali", clientPhone: "+254 701 770 801", serviceIdx: 5, notes: "Did not attend" },
+  ];
+  for (const a of appointmentDefs) {
+    await prisma.appointment.create({
+      data: {
+        date: dateOnly(daysFromNow(a.day)),
+        startTime: a.start,
+        endTime: a.end,
+        status: a.status,
+        clientName: a.clientName,
+        clientPhone: a.clientPhone,
+        notes: a.notes,
+        serviceId: services[a.serviceIdx].id,
+        staffId: doctor.id,
+        tenantId,
+      },
+    });
+  }
+
+  // Sales so reports, the dashboard and shift totals are not zero. The tenant's
+  // taxRate is 0 (see DEMOS), so each total is the sum of its lines.
+  const saleDefs = [
+    {
+      day: -2,
+      method: "MPESA_MANUAL" as const,
+      customer: patients[0],
+      lines: [
+        { product: products[3], qty: 1 },
+        { product: products[4], qty: 1 },
+      ],
+    },
+    {
+      day: -1,
+      method: "CASH" as const,
+      customer: patients[1],
+      lines: [
+        { product: products[1], qty: 2 },
+        { product: products[2], qty: 3 },
+      ],
+    },
+    {
+      day: 0,
+      method: "MPESA_STK" as const,
+      customer: patients[2],
+      lines: [
+        { product: products[0], qty: 1 },
+        { product: products[7], qty: 2 },
+      ],
+    },
+  ];
+  for (const [i, sale] of saleDefs.entries()) {
+    const items = sale.lines.map((l) => ({
+      productId: l.product.id,
+      quantity: l.qty,
+      baseQuantity: l.qty,
+      unitPrice: l.product.price,
+      total: l.product.price * l.qty,
+    }));
+    const subtotal = items.reduce((sum, it) => sum + it.total, 0);
+    const orderNo = `DEMO-CLN-${String(i + 1).padStart(4, "0")}`;
+    const createdAt = daysFromNow(sale.day);
+
+    const order = await prisma.order.create({
+      data: {
+        orderNo,
+        status: "COMPLETED",
+        subtotal,
+        taxAmount: 0,
+        discount: 0,
+        total: subtotal,
+        paymentMethod: sale.method,
+        paymentStatus: "COMPLETED",
+        customerId: sale.customer.id,
+        customerName: sale.customer.name,
+        customerPhone: sale.customer.phone,
+        tenantId,
+        locationId: location.id,
+        registerId: register.id,
+        userId: receptionist.id,
+        createdAt,
+        items: { create: items },
+      },
+    });
+
+    await prisma.transaction.create({
+      data: {
+        type: "SALE",
+        amount: subtotal,
+        method: sale.method,
+        status: "COMPLETED",
+        reference: `TXN-${orderNo}`,
+        description: `Sale ${orderNo}`,
+        tenantId,
+        orderId: order.id,
+        userId: receptionist.id,
+        createdAt,
+      },
+    });
+  }
+
+  console.log(
+    `  ✓ demo-clinic — ${services.length} services, ${products.length} dispensary items, ${patients.length} patients, ${appointmentDefs.length} appointments, ${saleDefs.length} sales (owner ${ownerId.slice(0, 6)}…)`
+  );
+}
+
 let failures = 0;
 function assertOk(ok: boolean, label: string, detail = "") {
   if (ok) {
@@ -200,14 +490,35 @@ function assertOk(ok: boolean, label: string, detail = "") {
 }
 
 async function main() {
-  console.log("🎯 Seeding spec §10 demo tenants (feature-granularity matrix)...\n");
+  // `npx tsx prisma/seed.demo-tenants.ts demo-clinic` seeds just that tenant;
+  // with no arguments it seeds (and asserts) the whole matrix.
+  const only = process.argv.slice(2).filter((arg) => !arg.startsWith("-"));
+  const scoped = only.length > 0;
+  const selected = scoped ? DEMOS.filter((demo) => only.includes(demo.slug)) : DEMOS;
+  const unknown = only.filter((slug) => !DEMOS.some((demo) => demo.slug === slug));
+  if (unknown.length) {
+    console.error(`Unknown demo slug(s): ${unknown.join(", ")}\nKnown: ${DEMOS.map((d) => d.slug).join(", ")}`);
+    process.exit(1);
+  }
+
+  console.log(
+    scoped
+      ? `🎯 Seeding ${selected.map((d) => d.slug).join(", ")}...\n`
+      : "🎯 Seeding spec §10 demo tenants (feature-granularity matrix)...\n"
+  );
   const hash = await bcrypt.hash("password123", 10);
   const now = new Date();
 
-  for (const demo of DEMOS) {
+  for (const demo of selected) {
     const tenant = await prisma.tenant.upsert({
       where: { slug: demo.slug },
-      update: { name: demo.name, type: demo.type, tier: demo.tier, isActive: true },
+      update: {
+        name: demo.name,
+        type: demo.type,
+        tier: demo.tier,
+        isActive: true,
+        ...(demo.taxRate !== undefined && { taxRate: demo.taxRate }),
+      },
       create: {
         name: demo.name,
         slug: demo.slug,
@@ -216,10 +527,11 @@ async function main() {
         email: `owner+${demo.slug}@lipapoint.co.ke`,
         currency: "KES",
         receiptHeader: demo.name.toUpperCase(),
+        ...(demo.taxRate !== undefined && { taxRate: demo.taxRate }),
       },
     });
 
-    await prisma.user.upsert({
+    const owner = await prisma.user.upsert({
       where: { email: `owner+${demo.slug}@lipapoint.co.ke` },
       update: { tenantId: tenant.id, role: "OWNER", isActive: true },
       create: {
@@ -246,7 +558,7 @@ async function main() {
       })),
     });
 
-    const enabledSet = new Set<string>(demo.expected);
+    const enabledSet = new Set<string>(expectedSetFor(demo.expected));
     await prisma.tenantFeature.createMany({
       data: FEATURE_KEYS.map((featureKey) => {
         const def = FEATURE_REGISTRY[featureKey];
@@ -267,6 +579,9 @@ async function main() {
 
     if (demo.coa) await seedChartOfAccounts(tenant.id);
     await ensureReportCatalog(tenant.id);
+    if (demo.slug === "demo-clinic") {
+      await seedClinicSamples({ tenantId: tenant.id, ownerId: owner.id, hash });
+    }
 
     console.log(
       `  ✓ ${demo.slug} — ${demo.modules.length} modules, ${demo.expected.length} features enabled`
@@ -275,7 +590,7 @@ async function main() {
 
   console.log("\n🔍 Asserting each tenant resolves to its exact feature set...\n");
 
-  for (const demo of DEMOS) {
+  for (const demo of selected) {
     const tenant = await prisma.tenant.findUnique({ where: { slug: demo.slug } });
     if (!tenant) {
       assertOk(false, `${demo.slug}: tenant exists`);
@@ -283,7 +598,7 @@ async function main() {
     }
 
     const effective = await getEffectiveEnabledFeatures(tenant.id);
-    const expected = new Set<string>(demo.expected);
+    const expected = new Set<string>(expectedSetFor(demo.expected));
     const missing = [...expected].filter((k) => !effective.has(k as FeatureKey));
     const extra = [...effective].filter((k) => !expected.has(k));
 
@@ -307,16 +622,46 @@ async function main() {
     );
   }
 
+  // The claims below compare tenants against each other ("zero POS rows" means
+  // none of the matrix's POS tenants), so they only run on a full-matrix seed.
+  if (scoped) {
+    console.log(
+      failures === 0
+        ? "\nScoped seed passed — sign in as owner+<slug>@lipapoint.co.ke / password123.\n"
+        : `\n${failures} assertion(s) FAILED.\n`
+    );
+    process.exit(failures === 0 ? 0 : 1);
+  }
+
   // ---- §10's specific claims, stated one by one ----
   console.log("\n📋 Spec §10 claims:\n");
   const bySlug = async (slug: string) => {
     const t = await prisma.tenant.findUnique({ where: { slug } });
     return t ? getEffectiveEnabledFeatures(t.id) : new Set<FeatureKey>();
   };
+  const clinicCheck = async () => {
+    const t = await prisma.tenant.findUnique({ where: { slug: "demo-clinic" } });
+    if (!t) {
+      return { features: new Set<FeatureKey>(), services: 0, products: 0, patients: 0, sales: 0 };
+    }
+    const [features, services, products, patients, sales] = await Promise.all([
+      getEffectiveEnabledFeatures(t.id),
+      prisma.service.count({ where: { tenantId: t.id } }),
+      prisma.product.count({ where: { tenantId: t.id } }),
+      prisma.customer.count({ where: { tenantId: t.id } }),
+      prisma.order.count({ where: { tenantId: t.id } }),
+    ]);
+    return { features, services, products, patients, sales };
+  };
+
+  // `offline-mode` is global (see GLOBAL_FEATURES): it is filed under the pos
+  // module but every tenant resolves it, so the module claims below skip it.
+  const moduleScoped = (keys: Iterable<FeatureKey>) =>
+    [...keys].filter((k) => !GLOBAL_FEATURES.includes(k));
 
   const financeHr = await bySlug("demo-finance-hr");
   assertOk(
-    ![...financeHr].some((k) => ["pos", "inventory", "assets"].includes(FEATURE_REGISTRY[k].moduleKey)),
+    !moduleScoped(financeHr).some((k) => ["pos", "inventory", "assets"].includes(FEATURE_REGISTRY[k].moduleKey)),
     "demo-finance-hr has zero pos/inventory/assets feature rows"
   );
   assertOk(
@@ -346,8 +691,25 @@ async function main() {
     "TENANT_TYPE=FINANCE maps to the FINANCE pricing category"
   );
   assertOk(
-    ![...financeFirm].some((k) => ["pos", "inventory"].includes(FEATURE_REGISTRY[k].moduleKey)),
+    !moduleScoped(financeFirm).some((k) => ["pos", "inventory"].includes(FEATURE_REGISTRY[k].moduleKey)),
     "demo-finance-firm (FINANCE vertical) has zero pos/inventory feature rows"
+  );
+
+  const clinic = await clinicCheck();
+  assertOk(
+    TENANT_TYPE_TO_CATEGORY["HEALTHCARE"] === "HEALTHCARE_PHARMACY",
+    "TENANT_TYPE=HEALTHCARE maps to the HEALTHCARE_PHARMACY pricing category"
+  );
+  assertOk(
+    clinic.features.has("core-till") &&
+      !clinic.features.has("appointments") &&
+      !clinic.features.has("kitchen-display"),
+    "demo-clinic bills at a till without barbershop appointments or kitchen keys"
+  );
+  assertOk(
+    clinic.services >= 9 && clinic.products >= 8 && clinic.patients >= 5 && clinic.sales >= 3,
+    "demo-clinic has a service catalogue, dispensary stock, patients and sales",
+    `services=${clinic.services} products=${clinic.products} patients=${clinic.patients} sales=${clinic.sales}`
   );
 
   const unified = await bySlug("demo-unified");
