@@ -284,9 +284,14 @@ export const FEATURE_REGISTRY: Record<FeatureKey, FeatureDefinition> = {
   // Keep this entry in sync with feature-registry.check.ts.
   //
 /* payroll module */
+  // Core, not billable: it is the free floor the whole payroll module hangs
+  // off (MODULE_CORE_FEATURE.payroll), which the spec's §1 table and §6's
+  // "core is never priced" rule both already said. Marking it billable made it
+  // unpriced-but-billable, so the Apps screen offered a paid switch for a
+  // feature that has no price and no meaning without it.
   "employee-records": {
     key: "employee-records", moduleKey: "payroll", appKey: "payroll",
-    label: "Employee Records", core: false, requires: [],
+    label: "Employee Records", core: true, requires: [],
   },
   attendance: {
     key: "attendance", moduleKey: "payroll", appKey: "payroll",
