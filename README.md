@@ -82,10 +82,13 @@ to seed just one, e.g. `npx tsx prisma/seed.demo-tenants.ts demo-clinic`.
 
 `demo-clinic` is the healthcare vertical (a clinic, not a medical store): the
 `HEALTHCARE` tenant type, a service catalogue for consultations/lab/procedures,
-a dispensary with stock, patient records, a day of appointments across every
-status, and six weeks of dispensary sales so the reports show trends instead of
-one flat afternoon. It bills at 0% VAT, since a clinic's consultation fees are
-exempt and a 16% default would inflate every receipt. Staff logins:
+a dispensary with stock, patient records, today's appointments across every
+status with six weeks of past visits behind them, and six weeks of dispensary
+sales so the reports show trends instead of one flat afternoon. It bills at 0%
+VAT, since a clinic's consultation fees are exempt and a 16% default would
+inflate every receipt. Clinics get booking (`appointments`, `service-catalog`,
+`queue-management`) on every `HEALTHCARE_PHARMACY` tier, the same entitlement
+salons have. Staff logins:
 `doctor+demo-clinic@lipapoint.co.ke` (MANAGER) and
 `reception+demo-clinic@lipapoint.co.ke` (CASHIER).
 

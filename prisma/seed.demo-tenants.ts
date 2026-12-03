@@ -258,7 +258,10 @@ async function seedClinicSamples({
   if (existing > 0) {
     console.log("  · demo-clinic business data already present — left untouched");
     const refs = await loadClinicRefs(tenantId);
-    if (refs) await seedClinicHistory({ tenantId, ...refs });
+    if (refs) {
+      await seedClinicAppointments({ tenantId, ...refs });
+      await seedClinicHistory({ tenantId, ...refs });
+    }
     return;
   }
 
@@ -395,6 +398,12 @@ async function seedClinicSamples({
     });
   }
 
+  await seedClinicAppointments({
+    tenantId,
+    services,
+    doctorId: doctor.id,
+    patients,
+  });
   await seedClinicHistory({
     tenantId,
     locationId: location.id,
@@ -404,15 +413,16 @@ async function seedClinicSamples({
     patients,
   });
 
+  const appointmentCount = await prisma.appointment.count({ where: { tenantId } });
   console.log(
-    `  ✓ demo-clinic — ${services.length} services, ${products.length} dispensary items, ${patients.length} patients, ${appointmentDefs.length} appointments (owner ${ownerId.slice(0, 6)}…)`
+    `  ✓ demo-clinic — ${services.length} services, ${products.length} dispensary items, ${patients.length} patients, ${appointmentCount} appointments (owner ${ownerId.slice(0, 6)}…)`
   );
 }
 
 /** The refs `seedClinicHistory` needs, read back when the catalogue already
  * exists (a re-run, or a clinic seeded before the history step existed). */
 async function loadClinicRefs(tenantId: string) {
-  const [location, products, patients, cashier] = await Promise.all([
+  const [location, products, patients, cashier, services, doctor] = await Promise.all([
     prisma.location.findFirst({ where: { tenantId }, select: { id: true } }),
     prisma.product.findMany({ where: { tenantId }, select: { id: true, name: true, price: true } }),
     prisma.customer.findMany({ where: { tenantId }, select: { id: true, name: true, phone: true } }),
@@ -420,8 +430,18 @@ async function loadClinicRefs(tenantId: string) {
       where: { email: "reception+demo-clinic@lipapoint.co.ke" },
       select: { id: true },
     }),
+    prisma.service.findMany({
+      where: { tenantId },
+      select: { id: true, name: true, duration: true },
+      orderBy: { name: "asc" },
+    }),
+    prisma.user.findUnique({
+      where: { email: "doctor+demo-clinic@lipapoint.co.ke" },
+      select: { id: true },
+    }),
   ]);
-  if (!location || !cashier || products.length === 0 || patients.length === 0) return null;
+  if (!location || !cashier || !doctor || products.length === 0 || patients.length === 0) return null;
+  if (services.length === 0) return null;
   const register = await prisma.register.findFirst({
     where: { locationId: location.id },
     select: { id: true },
@@ -432,7 +452,116 @@ async function loadClinicRefs(tenantId: string) {
     cashierId: cashier.id,
     products,
     patients,
+    services,
+    doctorId: doctor.id,
   };
+}
+
+/**
+ * Six weeks of clinic appointments behind the seven hand-written ones.
+ *
+ * Same reason as the sales history: an appointment book that starts today
+ * cannot show a no-show rate, a busiest-hour pattern or a returning patient,
+ * and the demo is meant to look like a clinic that has been running.
+ *
+ * Deterministic and keyed by date+start+patient, so it is additive: a re-run
+ * fills in only what is missing and never touches a booking a prospect made
+ * while clicking around.
+ */
+async function seedClinicAppointments({
+  tenantId,
+  services,
+  doctorId,
+  patients,
+}: {
+  tenantId: string;
+  services: { id: string; name: string; duration: number }[];
+  doctorId: string;
+  patients: { id: string; name: string; phone: string | null }[];
+}) {
+  // mulberry32 again (see seedClinicHistory): 32-bit safe, deterministic.
+  let rng = 20261203;
+  const rand = (n: number) => {
+    rng = (rng + 0x6d2b79f5) | 0;
+    let t = Math.imul(rng ^ (rng >>> 15), 1 | rng);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) % n;
+  };
+  // Past bookings have resolved: mostly seen, a few no-shows and cancellations.
+  const outcomes = ["COMPLETED", "COMPLETED", "COMPLETED", "COMPLETED", "COMPLETED", "NO_SHOW", "CANCELLED"] as const;
+
+  const planned: {
+    key: string;
+    date: Date;
+    startTime: string;
+    endTime: string;
+    status: (typeof outcomes)[number];
+    clientName: string;
+    clientPhone: string | null;
+    notes: string | null;
+    serviceId: string;
+  }[] = [];
+
+  for (let day = -41; day <= -1; day++) {
+    const weekday = daysFromNow(day).getDay();
+    // Closed on Sunday; a normal clinic day is 3–6 patients.
+    const visits = weekday === 0 ? 0 : 3 + rand(4);
+    // Walk the consulting day forward instead of drawing random slots, so two
+    // patients never claim the same hour.
+    let minutes = 8 * 60 + rand(30);
+    for (let n = 0; n < visits; n++) {
+      const service = services[rand(services.length)];
+      const patient = patients[rand(patients.length)];
+      const startTime = `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
+      const end = minutes + service.duration;
+      const endTime = `${String(Math.floor(end / 60)).padStart(2, "0")}:${String(end % 60).padStart(2, "0")}`;
+      planned.push({
+        key: `${daysFromNow(day).toISOString().slice(0, 10)}|${startTime}|${patient.name}`,
+        date: dateOnly(daysFromNow(day)),
+        startTime,
+        endTime,
+        status: outcomes[rand(outcomes.length)],
+        clientName: patient.name,
+        clientPhone: patient.phone,
+        notes: service.name,
+        serviceId: service.id,
+      });
+      minutes = end + 10 + rand(40);
+      if (minutes > 16 * 60 + 30) break;
+    }
+  }
+
+  const existing = await prisma.appointment.findMany({
+    where: { tenantId, date: { lt: dateOnly(daysFromNow(0)) } },
+    select: { date: true, startTime: true, clientName: true },
+  });
+  const seen = new Set(
+    existing.map((a) => `${a.date.toISOString().slice(0, 10)}|${a.startTime}|${a.clientName}`)
+  );
+  const missing = planned.filter((a) => !seen.has(a.key));
+  if (missing.length === 0) {
+    console.log(`  · demo-clinic appointment book already complete — ${seen.size} past visits left as they are`);
+    return;
+  }
+
+  await prisma.appointment.createMany({
+    data: missing.map((a) => ({
+      date: a.date,
+      startTime: a.startTime,
+      endTime: a.endTime,
+      status: a.status,
+      clientName: a.clientName,
+      clientPhone: a.clientPhone,
+      notes: a.notes,
+      serviceId: a.serviceId,
+      staffId: doctorId,
+      tenantId,
+    })),
+  });
+
+  console.log(
+    `  ✓ demo-clinic — ${missing.length} past appointments backfilled (${planned.length} over 6 weeks)`
+  );
 }
 
 /**
@@ -761,19 +890,20 @@ async function main() {
     if (!t) {
       return {
         features: new Set<FeatureKey>(), services: 0, products: 0, patients: 0,
-        sales: 0, saleDays: 0, transactions: 0,
+        sales: 0, saleDays: 0, transactions: 0, pastAppointments: 0,
       };
     }
-    const [features, services, products, patients, orders, transactions] = await Promise.all([
+    const [features, services, products, patients, orders, transactions, pastAppointments] = await Promise.all([
       getEffectiveEnabledFeatures(t.id),
       prisma.service.count({ where: { tenantId: t.id } }),
       prisma.product.count({ where: { tenantId: t.id } }),
       prisma.customer.count({ where: { tenantId: t.id } }),
       prisma.order.findMany({ where: { tenantId: t.id }, select: { createdAt: true } }),
       prisma.transaction.count({ where: { tenantId: t.id, type: "SALE" } }),
+      prisma.appointment.count({ where: { tenantId: t.id, date: { lt: dateOnly(daysFromNow(0)) } } }),
     ]);
     const saleDays = new Set(orders.map((o) => o.createdAt.toISOString().slice(0, 10))).size;
-    return { features, services, products, patients, sales: orders.length, saleDays, transactions };
+    return { features, services, products, patients, sales: orders.length, saleDays, transactions, pastAppointments };
   };
 
   // `offline-mode` is global (see GLOBAL_FEATURES): it is filed under the pos
@@ -841,6 +971,13 @@ async function main() {
     clinic.saleDays >= 30 && clinic.transactions >= clinic.sales,
     "demo-clinic has weeks of sales history for its reports",
     `sales=${clinic.sales} across ${clinic.saleDays} days, transactions=${clinic.transactions}`
+  );
+  // The appointment book needs a past too, otherwise the day view opens empty
+  // and "no-show rate" has no sample to mean anything.
+  assertOk(
+    clinic.pastAppointments >= 30,
+    "demo-clinic has weeks of past appointments behind today's schedule",
+    `past appointments=${clinic.pastAppointments}`
   );
 
   const unified = await bySlug("demo-unified");
