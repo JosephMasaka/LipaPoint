@@ -106,9 +106,9 @@ Every module gets exactly one **core** feature: free, auto-granted the instant a
 | `kitchen-display` | billable | `menu-management` | — | Restaurant/Bar |
 | `online-ordering` | billable | `menu-management` | — | Restaurant/Bar |
 | `delivery-management` | billable | — | `online-ordering` | Restaurant/Bar |
-| `appointments` | billable | `core-till` | — | Barbershop/Salon |
-| `service-catalog` | billable | `core-till` | — | Barbershop/Salon |
-| `queue-management` | billable | — | `appointments` | Barbershop/Salon |
+| `appointments` | billable | `core-till` | — | Barbershop/Salon, Healthcare/Pharmacy |
+| `service-catalog` | billable | `core-till` | — | Barbershop/Salon, Healthcare/Pharmacy |
+| `queue-management` | billable | — | `appointments` | Barbershop/Salon, Healthcare/Pharmacy |
 | `staff-scheduling` | billable | — | `employee-records` *(cross-module, Payroll App)* | Barbershop/Salon primarily |
 | `loyalty-program-pos` | billable | — | `loyalty-program` *(cross-module, CRM App — this is the till-side redemption UI; the ledger lives in CRM)* | all |
 | `offline-mode` | **free** | — | — | all — free on every plan, no module dependency |

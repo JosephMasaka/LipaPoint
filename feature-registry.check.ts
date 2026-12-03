@@ -275,33 +275,43 @@ check(restaurant.has("kitchen-display") && !restaurant.has("appointments"), "res
 check(!retail.has("appointments") && retail.has("core-till"), "retail never sees appointments");
 
 /* Spec §7 cross-check: POS rows whose vertical column is exactly
- * "Restaurant/Bar" or "Barbershop/Salon" must be filtered; "…primarily"
- * rows and "all" stay visible everywhere (documented in the registry). */
+ * "Restaurant/Bar", "Barbershop/Salon" or "Healthcare/Pharmacy" (or a
+ * comma-separated list of them) must be filtered to exactly those categories;
+ * "…primarily" rows and "all" stay visible everywhere (documented in the
+ * registry). */
 console.log("\n6. Spec vertical column ↔ applicableCategories");
 const posRows = spec.filter((r) => r.module === "pos");
+const VERTICAL_TO_CATEGORY: Record<string, string> = {
+  "restaurant/bar": "RESTAURANT_HOSPITALITY",
+  "barbershop/salon": "BARBERSHOP_SALON",
+  "healthcare/pharmacy": "HEALTHCARE_PHARMACY",
+};
 let vertProblems = 0;
 for (const row of posRows) {
   const v = row.verticals.toLowerCase();
   // "…primarily" rows are intentionally visible everywhere (registry doc).
   if (v.includes("primarily")) continue;
   const cats = FEATURE_REGISTRY[row.key as FeatureKey].applicableCategories;
-  if (v.startsWith("restaurant/bar")) {
-    if (!(cats?.length === 1 && cats[0] === "RESTAURANT_HOSPITALITY")) {
-      vertProblems++;
-      console.error(`    ${row.key}: spec says Restaurant/Bar, registry has ${JSON.stringify(cats)}`);
-    }
-  } else if (v.startsWith("barbershop/salon")) {
-    if (!(cats?.length === 1 && cats[0] === "BARBERSHOP_SALON")) {
-      vertProblems++;
-      console.error(`    ${row.key}: spec says Barbershop/Salon, registry has ${JSON.stringify(cats)}`);
-    }
-  } else if (v.startsWith("all")) {
+  if (v.startsWith("all")) {
     if (cats) {
       vertProblems++;
       console.error(`    ${row.key}: spec says all verticals, registry restricts to ${JSON.stringify(cats)}`);
     }
+    continue;
   }
-  // "…primarily" rows intentionally unset — no check
+  const labels = v.split(",").map((s) => s.trim()).filter(Boolean);
+  const unknown = labels.filter((l) => !VERTICAL_TO_CATEGORY[l]);
+  if (unknown.length) {
+    vertProblems++;
+    console.error(`    ${row.key}: unchecked vertical label(s) ${JSON.stringify(unknown)}`);
+    continue;
+  }
+  const expected = labels.map((l) => VERTICAL_TO_CATEGORY[l]).sort().join(",");
+  const actual = [...(cats ?? [])].sort().join(",");
+  if (expected !== actual) {
+    vertProblems++;
+    console.error(`    ${row.key}: spec says ${row.verticals}, registry has ${JSON.stringify(cats)}`);
+  }
 }
 check(vertProblems === 0, "vertical filtering matches the spec's vertical column");
 

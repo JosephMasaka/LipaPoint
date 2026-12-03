@@ -437,21 +437,25 @@ export const FEATURE_REGISTRY: Record<FeatureKey, FeatureDefinition> = {
     softRequires: ["online-ordering"],
     applicableCategories: ["RESTAURANT_HOSPITALITY"],
   },
+  // Appointments/service catalog/queue are not barbershop-only: a clinic books
+  // patients, bills per procedure and runs a waiting room, and its own
+  // Healthcare & Pharmacy category had all three hidden from the Apps picker,
+  // so a clinic could not turn on the workflow it needs most.
   appointments: {
     key: "appointments", moduleKey: "pos", appKey: "pos",
     label: "Appointment Booking", core: false, requires: ["core-till"],
-    applicableCategories: ["BARBERSHOP_SALON"],
+    applicableCategories: ["BARBERSHOP_SALON", "HEALTHCARE_PHARMACY"],
   },
   "service-catalog": {
     key: "service-catalog", moduleKey: "pos", appKey: "pos",
     label: "Service Catalog", core: false, requires: ["core-till"],
-    applicableCategories: ["BARBERSHOP_SALON"],
+    applicableCategories: ["BARBERSHOP_SALON", "HEALTHCARE_PHARMACY"],
   },
   "queue-management": {
     key: "queue-management", moduleKey: "pos", appKey: "pos",
     label: "Queue Management", core: false, requires: [],
     softRequires: ["appointments"],
-    applicableCategories: ["BARBERSHOP_SALON"],
+    applicableCategories: ["BARBERSHOP_SALON", "HEALTHCARE_PHARMACY"],
   },
   "staff-scheduling": {
     key: "staff-scheduling", moduleKey: "pos", appKey: "pos",
