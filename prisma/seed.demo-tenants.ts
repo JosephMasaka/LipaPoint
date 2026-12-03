@@ -206,7 +206,7 @@ const DEMOS: DemoDef[] = [
     coa: false,
     taxRate: 0,
     proves:
-      "HEALTHCARE vertical: clinic/medical-store category with no barbershop (appointments) or kitchen keys",
+      "HEALTHCARE vertical: clinic category that books appointments and bills services, with no kitchen keys",
   },
   {
     slug: "demo-finance-firm",
@@ -257,6 +257,8 @@ async function seedClinicSamples({
   const existing = await prisma.service.count({ where: { tenantId } });
   if (existing > 0) {
     console.log("  · demo-clinic business data already present — left untouched");
+    const refs = await loadClinicRefs(tenantId);
+    if (refs) await seedClinicHistory({ tenantId, ...refs });
     return;
   }
 
@@ -309,7 +311,7 @@ async function seedClinicSamples({
     { name: "Cotton Wool 500g", sku: "CL-PH-007", price: 180, cost: 100, unit: pcUnit, qty: 40 },
     { name: "Surgical Gloves (Pair)", sku: "CL-PH-008", price: 50, cost: 25, unit: pcUnit, qty: 300 },
   ];
-  const products = [];
+  const products: { id: string; name: string; price: number }[] = [];
   for (const p of productDefs) {
     const product = await prisma.product.create({
       data: {
@@ -393,89 +395,204 @@ async function seedClinicSamples({
     });
   }
 
-  // Sales so reports, the dashboard and shift totals are not zero. The tenant's
-  // taxRate is 0 (see DEMOS), so each total is the sum of its lines.
-  const saleDefs = [
-    {
-      day: -2,
-      method: "MPESA_MANUAL" as const,
-      customer: patients[0],
-      lines: [
-        { product: products[3], qty: 1 },
-        { product: products[4], qty: 1 },
-      ],
-    },
-    {
-      day: -1,
-      method: "CASH" as const,
-      customer: patients[1],
-      lines: [
-        { product: products[1], qty: 2 },
-        { product: products[2], qty: 3 },
-      ],
-    },
-    {
-      day: 0,
-      method: "MPESA_STK" as const,
-      customer: patients[2],
-      lines: [
-        { product: products[0], qty: 1 },
-        { product: products[7], qty: 2 },
-      ],
-    },
-  ];
-  for (const [i, sale] of saleDefs.entries()) {
-    const items = sale.lines.map((l) => ({
-      productId: l.product.id,
-      quantity: l.qty,
-      baseQuantity: l.qty,
-      unitPrice: l.product.price,
-      total: l.product.price * l.qty,
-    }));
-    const subtotal = items.reduce((sum, it) => sum + it.total, 0);
-    const orderNo = `DEMO-CLN-${String(i + 1).padStart(4, "0")}`;
-    const createdAt = daysFromNow(sale.day);
-
-    const order = await prisma.order.create({
-      data: {
-        orderNo,
-        status: "COMPLETED",
-        subtotal,
-        taxAmount: 0,
-        discount: 0,
-        total: subtotal,
-        paymentMethod: sale.method,
-        paymentStatus: "COMPLETED",
-        customerId: sale.customer.id,
-        customerName: sale.customer.name,
-        customerPhone: sale.customer.phone,
-        tenantId,
-        locationId: location.id,
-        registerId: register.id,
-        userId: receptionist.id,
-        createdAt,
-        items: { create: items },
-      },
-    });
-
-    await prisma.transaction.create({
-      data: {
-        type: "SALE",
-        amount: subtotal,
-        method: sale.method,
-        status: "COMPLETED",
-        reference: `TXN-${orderNo}`,
-        description: `Sale ${orderNo}`,
-        tenantId,
-        orderId: order.id,
-        userId: receptionist.id,
-        createdAt,
-      },
-    });
-  }
+  await seedClinicHistory({
+    tenantId,
+    locationId: location.id,
+    registerId: register.id,
+    cashierId: receptionist.id,
+    products,
+    patients,
+  });
 
   console.log(
-    `  ✓ demo-clinic — ${services.length} services, ${products.length} dispensary items, ${patients.length} patients, ${appointmentDefs.length} appointments, ${saleDefs.length} sales (owner ${ownerId.slice(0, 6)}…)`
+    `  ✓ demo-clinic — ${services.length} services, ${products.length} dispensary items, ${patients.length} patients, ${appointmentDefs.length} appointments (owner ${ownerId.slice(0, 6)}…)`
+  );
+}
+
+/** The refs `seedClinicHistory` needs, read back when the catalogue already
+ * exists (a re-run, or a clinic seeded before the history step existed). */
+async function loadClinicRefs(tenantId: string) {
+  const [location, products, patients, cashier] = await Promise.all([
+    prisma.location.findFirst({ where: { tenantId }, select: { id: true } }),
+    prisma.product.findMany({ where: { tenantId }, select: { id: true, name: true, price: true } }),
+    prisma.customer.findMany({ where: { tenantId }, select: { id: true, name: true, phone: true } }),
+    prisma.user.findUnique({
+      where: { email: "reception+demo-clinic@lipapoint.co.ke" },
+      select: { id: true },
+    }),
+  ]);
+  if (!location || !cashier || products.length === 0 || patients.length === 0) return null;
+  const register = await prisma.register.findFirst({
+    where: { locationId: location.id },
+    select: { id: true },
+  });
+  return {
+    locationId: location.id,
+    registerId: register?.id ?? null,
+    cashierId: cashier.id,
+    products,
+    patients,
+  };
+}
+
+/**
+ * Six weeks of dispensary sales.
+ *
+ * Three days of trade makes every report look broken — a trend chart with two
+ * points, "vs last week" against nothing — so the history is generated across a
+ * full period instead. The tenant's taxRate is 0 (see DEMOS), so each total is
+ * just the sum of its lines.
+ *
+ * Deterministic and keyed by orderNo, so it is additive: a re-run fills in the
+ * sales it is missing, a prospect's own test sale is never touched, and nothing
+ * is duplicated.
+ */
+async function seedClinicHistory({
+  tenantId,
+  locationId,
+  registerId,
+  cashierId,
+  products,
+  patients,
+}: {
+  tenantId: string;
+  locationId: string;
+  registerId: string | null;
+  cashierId: string;
+  products: { id: string; price: number }[];
+  patients: { id: string; name: string; phone: string | null }[];
+}) {
+  // mulberry32: 32-bit safe (a plain LCG loses precision past 2^53 here).
+  let rng = 20261202;
+  const rand = (n: number) => {
+    rng = (rng + 0x6d2b79f5) | 0;
+    let t = Math.imul(rng ^ (rng >>> 15), 1 | rng);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return (((t ^ (t >>> 14)) >>> 0) % n);
+  };
+  const saleMethods = ["MPESA_MANUAL", "CASH", "MPESA_STK", "CASH", "CARD", "MPESA_STK"] as const;
+
+  // Plan the whole history in memory first: the seeded DB is remote, and a
+  // round trip per order turns six weeks of trade into a ten-minute seed.
+  const planned: {
+    orderNo: string;
+    subtotal: number;
+    method: (typeof saleMethods)[number];
+    customer: { id: string; name: string; phone: string | null };
+    createdAt: Date;
+    items: { productId: string; quantity: number; baseQuantity: number; unitPrice: number; total: number }[];
+  }[] = [];
+
+  let seq = 0;
+  for (let day = -41; day <= 0; day++) {
+    const weekday = daysFromNow(day).getDay();
+    // Closed-ish on Sunday, a steady trickle the rest of the week.
+    const salesToday = weekday === 0 ? 1 + rand(2) : 3 + rand(4);
+    for (let n = 0; n < salesToday; n++) {
+      seq++;
+
+      // Distinct products without a rejection loop: shuffle the index pool.
+      const pool = products.map((_, i) => i);
+      for (let i = pool.length - 1; i > 0; i--) {
+        const j = rand(i + 1);
+        [pool[i], pool[j]] = [pool[j], pool[i]];
+      }
+      const items = pool.slice(0, 1 + rand(3)).map((idx) => {
+        const product = products[idx];
+        const qty = 1 + rand(3);
+        return {
+          productId: product.id,
+          quantity: qty,
+          baseQuantity: qty,
+          unitPrice: product.price,
+          total: product.price * qty,
+        };
+      });
+
+      // Spread the day's sales over consulting hours (08:00–17:00).
+      const createdAt = daysFromNow(day);
+      createdAt.setHours(8 + rand(10), rand(60), 0, 0);
+
+      planned.push({
+        orderNo: `DEMO-CLN-${String(seq).padStart(4, "0")}`,
+        subtotal: items.reduce((sum, it) => sum + it.total, 0),
+        method: saleMethods[rand(saleMethods.length)],
+        customer: patients[rand(patients.length)],
+        createdAt,
+        items,
+      });
+    }
+  }
+
+  const existing = new Set(
+    (
+      await prisma.order.findMany({
+        where: { tenantId, orderNo: { startsWith: "DEMO-CLN-" } },
+        select: { orderNo: true },
+      })
+    ).map((o) => o.orderNo)
+  );
+  const missing = planned.filter((sale) => !existing.has(sale.orderNo));
+  if (missing.length === 0) {
+    console.log(`  · demo-clinic sales history already complete — ${existing.size} sales left as they are`);
+    return;
+  }
+
+  await prisma.order.createMany({
+    data: missing.map((sale) => ({
+      orderNo: sale.orderNo,
+      status: "COMPLETED" as const,
+      subtotal: sale.subtotal,
+      taxAmount: 0,
+      discount: 0,
+      total: sale.subtotal,
+      paymentMethod: sale.method,
+      paymentStatus: "COMPLETED" as const,
+      customerId: sale.customer.id,
+      customerName: sale.customer.name,
+      customerPhone: sale.customer.phone,
+      tenantId,
+      locationId,
+      registerId,
+      userId: cashierId,
+      createdAt: sale.createdAt,
+    })),
+  });
+
+  const orderIds = new Map(
+    (
+      await prisma.order.findMany({
+        where: { orderNo: { in: missing.map((s) => s.orderNo) } },
+        select: { id: true, orderNo: true },
+      })
+    ).map((o) => [o.orderNo, o.id])
+  );
+
+  await prisma.orderItem.createMany({
+    data: missing.flatMap((sale) =>
+      sale.items.map((item) => ({ ...item, orderId: orderIds.get(sale.orderNo)! }))
+    ),
+  });
+
+  await prisma.transaction.createMany({
+    data: missing
+      .filter((sale) => orderIds.has(sale.orderNo))
+      .map((sale) => ({
+        type: "SALE",
+        amount: sale.subtotal,
+        method: sale.method,
+        status: "COMPLETED" as const,
+        reference: `TXN-${sale.orderNo}`,
+        description: `Sale ${sale.orderNo}`,
+        tenantId,
+        orderId: orderIds.get(sale.orderNo)!,
+        userId: cashierId,
+        createdAt: sale.createdAt,
+      })),
+  });
+
+  console.log(
+    `  ✓ demo-clinic — ${missing.length} sales backfilled (${planned.length} over 6 weeks for the reports)`
   );
 }
 
@@ -642,16 +759,21 @@ async function main() {
   const clinicCheck = async () => {
     const t = await prisma.tenant.findUnique({ where: { slug: "demo-clinic" } });
     if (!t) {
-      return { features: new Set<FeatureKey>(), services: 0, products: 0, patients: 0, sales: 0 };
+      return {
+        features: new Set<FeatureKey>(), services: 0, products: 0, patients: 0,
+        sales: 0, saleDays: 0, transactions: 0,
+      };
     }
-    const [features, services, products, patients, sales] = await Promise.all([
+    const [features, services, products, patients, orders, transactions] = await Promise.all([
       getEffectiveEnabledFeatures(t.id),
       prisma.service.count({ where: { tenantId: t.id } }),
       prisma.product.count({ where: { tenantId: t.id } }),
       prisma.customer.count({ where: { tenantId: t.id } }),
-      prisma.order.count({ where: { tenantId: t.id } }),
+      prisma.order.findMany({ where: { tenantId: t.id }, select: { createdAt: true } }),
+      prisma.transaction.count({ where: { tenantId: t.id, type: "SALE" } }),
     ]);
-    return { features, services, products, patients, sales };
+    const saleDays = new Set(orders.map((o) => o.createdAt.toISOString().slice(0, 10))).size;
+    return { features, services, products, patients, sales: orders.length, saleDays, transactions };
   };
 
   // `offline-mode` is global (see GLOBAL_FEATURES): it is filed under the pos
@@ -702,14 +824,23 @@ async function main() {
   );
   assertOk(
     clinic.features.has("core-till") &&
-      !clinic.features.has("appointments") &&
+      clinic.features.has("appointments") &&
+      clinic.features.has("service-catalog") &&
+      clinic.features.has("queue-management") &&
       !clinic.features.has("kitchen-display"),
-    "demo-clinic bills at a till without barbershop appointments or kitchen keys"
+    "demo-clinic books appointments, bills services and runs a queue — but never kitchen keys"
   );
   assertOk(
-    clinic.services >= 9 && clinic.products >= 8 && clinic.patients >= 5 && clinic.sales >= 3,
-    "demo-clinic has a service catalogue, dispensary stock, patients and sales",
-    `services=${clinic.services} products=${clinic.products} patients=${clinic.patients} sales=${clinic.sales}`
+    clinic.services >= 9 && clinic.products >= 8 && clinic.patients >= 5,
+    "demo-clinic has a service catalogue, dispensary stock and patients",
+    `services=${clinic.services} products=${clinic.products} patients=${clinic.patients}`
+  );
+  // A demo whose reports have two days of data reads as broken, so the six-week
+  // trade history is an asserted property, not just seed decoration.
+  assertOk(
+    clinic.saleDays >= 30 && clinic.transactions >= clinic.sales,
+    "demo-clinic has weeks of sales history for its reports",
+    `sales=${clinic.sales} across ${clinic.saleDays} days, transactions=${clinic.transactions}`
   );
 
   const unified = await bySlug("demo-unified");
