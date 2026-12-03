@@ -511,6 +511,12 @@ export const VERTICAL_PLANS: Record<
     },
   },
 
+  // Clinics book patients and bill consultations/labs, so the front-desk trio
+  // (appointments, service catalogue, queue) is part of every tier here — the
+  // same entitlement BARBERSHOP_SALON has. They stay in FEATURE_PRICES too, for
+  // a retail pharmacy that wants booking as an add-on. Sub-feature keys are
+  // ignored by cardModules (module entitlement only) — they exist in this list
+  // so canAccessFeature() and the pricing card agree with what the tenant gets.
   HEALTHCARE_PHARMACY: {
     STARTER: {
       limits: {
@@ -519,6 +525,7 @@ export const VERTICAL_PLANS: Record<
         staff: 2,
         features: [
           "pos", "orders", "tabs", "inventory", "expenses", "customers",
+          "appointments", "service-catalog", "queue-management",
         ],
       },
       pricing: { monthly: 1499, annual: 14990 },
@@ -530,6 +537,7 @@ export const VERTICAL_PLANS: Record<
         staff: 5,
         features: [
           "pos", "orders", "tabs", "inventory", "expenses", "customers",
+          "appointments", "service-catalog", "queue-management",
           "discounts", "analytics", "stock-records", "daily-summary",
           "ai-assistant", "sales-reports", "stock-reports",
         ],
@@ -543,6 +551,7 @@ export const VERTICAL_PLANS: Record<
         staff: Infinity,
         features: [
           "pos", "orders", "tabs", "inventory", "expenses", "customers",
+          "appointments", "service-catalog", "queue-management",
           "discounts", "analytics", "stock-records", "daily-summary",
           "ai-assistant",
           "finance", "procurement", "etims", "payroll", "assets",

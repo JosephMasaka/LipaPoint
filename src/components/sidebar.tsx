@@ -25,7 +25,7 @@ import {
   Menu, X, Sun, Moon, Clock, PanelLeftClose, PanelLeftOpen, MapPin, WifiOff, Download,
   UserCircle, Tag, UtensilsCrossed, ChefHat, BookOpen, Globe, Truck, Calendar, Scissors, ListOrdered, CalendarDays,
   FileText, Landmark, Calculator, ShieldCheck, Contact, Banknote, Boxes, BarChart3, Sparkles,
-  Inbox, Plug,
+  Inbox, Plug, Stethoscope,
 } from "lucide-react";
 
 interface SidebarProps {
@@ -95,7 +95,15 @@ const categoryNavItems: Record<BusinessCategory, NavItem[]> = {
   ASSET_MANAGEMENT: deskNavItems,
   FINANCE: deskNavItems,
   PROCUREMENT_WHOLESALE: retailNavItems,
-  HEALTHCARE_PHARMACY: retailNavItems,
+  // A clinic's day starts at reception: book the patient, pick the service,
+  // call them from the queue — then the till. Without these entries the
+  // features were enabled in the registry but had no way into the UI.
+  HEALTHCARE_PHARMACY: [
+    { icon: Calendar, label: "Appointments", featureKey: "appointments", href: "/appointments", roles: ["OWNER", "ADMIN", "MANAGER", "CASHIER"], feature: "appointments", module: "pos", app: "pos" },
+    { icon: Stethoscope, label: "Services", featureKey: "service-catalog", href: "/services", roles: ["OWNER", "ADMIN", "MANAGER"], feature: "service-catalog", module: "pos", app: "pos" },
+    { icon: ListOrdered, label: "Queue", featureKey: "queue-management", href: "/queue", roles: ["OWNER", "ADMIN", "MANAGER", "CASHIER"], feature: "queue-management", module: "pos", app: "pos" },
+    ...retailNavItems,
+  ],
   EDUCATION_TRAINING: deskNavItems,
   LOGISTICS_WAREHOUSING: warehouseNavItems,
   PROFESSIONAL_SERVICES: deskNavItems,
